@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Медресе Улугбека — виртуальная экскурсия</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e1626;font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#fff;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#title{position:fixed;left:16px;top:12px;font-size:22px;font-weight:600;text-shadow:0 2px 6px #000;pointer-events:none}
+#title small{display:block;font-weight:400;font-size:15px;opacity:.85}
+#fs{position:fixed;right:12px;top:10px}
+.btn{background:rgba(16,28,52,.85);border:2px solid rgba(255,255,255,.35);color:#fff;border-radius:14px;min-height:58px;padding:0 18px;font-size:19px;font-family:inherit;touch-action:manipulation;white-space:nowrap;cursor:pointer}
+.btn:active{background:#2a9fb4;border-color:#fff}
+.btn.on{background:#2a9fb4}
+#bar{position:fixed;left:0;right:0;bottom:10px;display:flex;gap:8px;justify-content:center;padding:0 10px;overflow-x:auto}
+#bar>:first-child{margin-left:auto}#bar>:last-child{margin-right:auto}
+#bar .btn b{display:inline-block;background:#2a9fb4;border-radius:50%;width:30px;height:30px;line-height:30px;text-align:center;margin-right:8px;font-size:17px}
+#joy{position:fixed;left:26px;bottom:92px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.45);touch-action:none}
+#knob{position:absolute;left:52px;top:52px;width:60px;height:60px;border-radius:50%;background:rgba(42,159,180,.95);border:3px solid #fff;pointer-events:none}
+#joylbl{position:fixed;left:26px;bottom:268px;font-size:15px;opacity:.85;width:170px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000}
+#panel{position:fixed;right:14px;top:70px;bottom:92px;width:min(520px,46vw);background:rgba(12,22,42,.94);border:2px solid #2a9fb4;border-radius:18px;padding:22px 24px;overflow:auto;transform:translateX(120%);transition:transform .35s;touch-action:pan-y}
+#panel.show{transform:none}
+#panel h2{margin:0 0 4px;font-size:31px;color:#7fd8e6}
+#panel .sub{opacity:.75;font-size:18px;margin-bottom:14px}
+#panel p{font-size:22px;line-height:1.42;margin:0 0 12px}
+#panel .fact{background:rgba(42,159,180,.2);border-left:5px solid #2a9fb4;padding:10px 14px;border-radius:8px}
+#panel .btn{margin-top:8px;width:100%}
+#intro{position:fixed;inset:0;background:rgba(8,14,28,.94);display:flex;align-items:safe center;justify-content:center;z-index:9;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#intro .card{max-width:800px;text-align:center;padding:30px 30px 0;margin:auto 0}
+#intro h1{font-size:42px;margin:0 0 6px}
+#intro .s{font-size:22px;opacity:.85;margin-bottom:20px}
+#intro ul{text-align:left;font-size:23px;line-height:1.6;padding-left:26px;margin:0 0 16px}
+#intro .note{font-size:17px;opacity:.7;margin-bottom:22px}
+#intro .btn{font-size:28px;min-height:78px;padding:0 50px;background:#2a9fb4}
+#intro .go{position:sticky;bottom:0;padding:14px 0 22px;background:linear-gradient(transparent,rgba(8,14,28,.98) 30%)}
+
+#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);transition:transform .35s;background:rgba(12,22,42,.92);border:2px solid #2a9fb4;border-radius:16px;padding:14px 22px;font-size:21px;z-index:6;max-width:60vw;text-align:center;cursor:pointer}
+#toast.show{transform:translate(-50%,0)}
+#map{position:fixed;right:12px;top:76px;width:260px;height:200px;border-radius:14px;border:2px solid rgba(255,255,255,.4);touch-action:none;z-index:3}
+#maplbl{position:fixed;right:12px;top:280px;width:260px;text-align:center;font-size:14px;opacity:.85;pointer-events:none;text-shadow:0 1px 4px #000}
+#drawer{position:fixed;inset:0;background:rgba(8,14,28,.88);display:none;align-items:center;justify-content:center;z-index:7}
+#drawer.show{display:flex}
+#drawer .box{width:min(900px,92vw);max-height:86vh;overflow:auto;padding:24px;touch-action:pan-y}
+#drawer h3{font-size:26px;margin:14px 0 10px;color:#7fd8e6}
+#drawer .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+#drawer .grid .btn{min-height:70px;font-size:20px;text-align:left;white-space:normal;padding:8px 14px}
+#drawer .grid .btn b{display:inline-block;background:#2a9fb4;border-radius:50%;width:32px;height:32px;line-height:32px;text-align:center;margin-right:10px}
+#panel{z-index:5}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;z-index:8}#fade.on{opacity:1}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;background:#0e1626;z-index:10;text-align:center;padding:20px}
+@media (max-width:760px),(max-height:560px){
+ #intro .card{padding:18px 16px 0}#intro h1{font-size:26px}#intro .s{font-size:16px;margin-bottom:12px}
+ #intro ul{font-size:16px;line-height:1.45;padding-left:20px;margin-bottom:10px}#intro .note{font-size:13px;margin-bottom:8px}#intro .btn{font-size:22px;min-height:60px;width:100%}
+ #title{font-size:16px}#title small{font-size:12px}
+ .btn{min-height:46px;font-size:15px;padding:0 12px;border-radius:12px}
+ #fs{font-size:0;padding:0 14px}#fs::before{content:'⛶';font-size:20px}
+ #map{width:150px;height:115px;top:62px}#maplbl{display:none}
+ #joy{width:120px;height:120px;left:14px;bottom:70px}#knob{width:46px;height:46px;left:37px;top:37px}#joylbl{display:none}
+ #bar{bottom:8px;gap:6px;justify-content:flex-start}
+ #panel{left:10px;right:10px;width:auto;top:auto;bottom:66px;max-height:58vh;padding:16px}#panel h2{font-size:22px}#panel p{font-size:17px}#panel .sub{font-size:14px}
+ #toast{font-size:15px;padding:10px 14px;max-width:60vw;top:10px}
+ #drawer .grid{grid-template-columns:1fr 1fr}#drawer .grid .btn{font-size:15px;min-height:56px}#drawer h3{font-size:20px}
+}
+</style>
+</head>
+<body>
+<div id="load">Загрузка 3D-модели медресе…</div>
+<canvas id="c"></canvas>
+<div id="title">Медресе Улугбека<small>Самарканд, площадь Регистан · 1417–1420</small></div>
+<button class="btn" id="fs">⛶ Во весь экран</button>
+<div id="joy"><div id="knob"></div></div>
+<div id="joylbl">Идти</div>
+<div id="panel"></div>
+<div id="bar"></div>
+<div id="fade"></div>
+<div id="toast"></div>
+<canvas id="map" width="520" height="400"></canvas><div id="maplbl">Карта: коснитесь, чтобы пойти туда</div>
+<div id="drawer"><div class="box"><div id="dlist"></div><button class="btn" id="dclose" style="margin-top:18px;width:100%">Закрыть</button></div></div>
+<div id="intro"><div class="card">
+<h1>Улугбек: медресе и обсерватория</h1>
+<div class="s">Виртуальная экскурсия: площадь Регистан, медресе и обсерватория Улугбека</div>
+<ul>
+<li><b>Коснитесь земли или пола</b> — вы пойдёте туда сами</li>
+<li><b>Левый круг</b> — идти; <b>проведите пальцем</b> — осмотреться</li>
+<li><b>Карта справа</b> — коснитесь любого места, чтобы дойти до него</li>
+<li><b>Голубые метки</b> — рассказ об экспонате; рядом с ним появится подсказка</li>
+<li><b>«🚁 Облёт»</b> — осмотреть здание с высоты; <b>«🔭 Обсерватория»</b> — перейти к обсерватории</li>
+</ul>
+<div class="note">Модель упрощённая. Она построена по реальным размерам: здание ≈ 81 × 56 м, главный портал ≈ 35 м.</div>
+<div class="go"><button class="btn" id="go">Войти в медресе</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+if(typeof THREE==='undefined'){$('load').textContent='Не удалось загрузить 3D-библиотеку. Проверьте интернет и обновите страницу.';return;}
+
+/* ===== рендер ===== */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.8;
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0xdde7f0,140,520);
+const camera=new THREE.PerspectiveCamera(68,1,0.1,1400);camera.rotation.order='YXZ';
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+/* ===== утилиты ===== */
+const P=(x,y)=>new THREE.Vector2(x,y);
+function cv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c;}
+function tx(c,rx,ry,ox,oy){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.offset.set(ox||0,oy||0);t.anisotropy=8;t.encoding=THREE.sRGBEncoding;return t;}
+const GLZ=new Set(),BMP=new Set();
+function M(map,o){const im=map&&map.image,b={map,roughness:.88,metalness:0,side:THREE.DoubleSide};if(im&&GLZ.has(im))b.roughness=.3;if(im&&BMP.has(im)){b.bumpMap=map;b.bumpScale=.014;b.roughness=.82;}return new THREE.MeshStandardMaterial(Object.assign(b,o||{}));}
+function C(color,o){return new THREE.MeshStandardMaterial(Object.assign({color:new THREE.Color(color).convertSRGBToLinear(),roughness:.7,metalness:0},o||{}));}
+function add(m,p,x,y,z){m.position.set(x||0,y||0,z||0);m.castShadow=true;m.receiveShadow=true;(p||scene).add(m);return m;}
+function archPts(cx,base,w,top,n){n=n||14;const hw=w/2,sp=Math.max(base+.01,top-hw*1.1),c=sp+(top-sp)*.75;
+  const a=new THREE.QuadraticBezierCurve(P(cx+hw,sp),P(cx+hw,c),P(cx,top)).getPoints(n);
+  const b=new THREE.QuadraticBezierCurve(P(cx,top),P(cx-hw,c),P(cx-hw,sp)).getPoints(n);
+  return [P(cx+hw,base)].concat(a,b.slice(1),[P(cx-hw,base)]);}
+const shapeArch=(cx,b,w,t)=>new THREE.Shape(archPts(cx,b,w,t));
+const holeArch=(cx,b,w,t)=>new THREE.Path(archPts(cx,b,w,t));
+function rectShape(x0,y0,x1,y1){return new THREE.Shape([P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1)]);}
+function band(cx,b,wo,to,wi,ti){return new THREE.Shape(archPts(cx,b,wo,to).concat(archPts(cx,b,wi,ti).reverse()));}
+function extr(shape,depth,mats){const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12}),mats);m.castShadow=m.receiveShadow=true;return m;}
+function flat(shape,mat){const m=new THREE.Mesh(new THREE.ShapeGeometry(shape,12),mat);m.receiveShadow=true;return m;}
+function plane(w,h,mat){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.receiveShadow=true;return m;}
+function star(g,x,y,n,r1,r2,rot,fill,stroke,lw){g.beginPath();for(let i=0;i<n*2;i++){const r=i%2?r2:r1,a=rot+i*Math.PI/n;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}g.closePath();if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||2;g.stroke();}}
+
+/* ===== текстуры (рисуются в коде) ===== */
+const BLUE='#1d4a97',TURQ='#2aa3b8',NAVY='#132a63',SAND='#c8a46c';
+function bricks(g,w,h,bw,bh){g.fillStyle='#a88758';g.fillRect(0,0,w,h);
+  for(let r=0;r*bh<h;r++)for(let c=-1;c*bw<w;c++){const x=c*bw+(r%2?bw/2:0);g.fillStyle='hsl(36,'+(38+Math.random()*10)+'%,'+(56+Math.random()*9)+'%)';g.fillRect(x+1,r*bh+1,bw-2,bh-2);}}
+function bannai(g,w,h,bw,bh){bricks(g,w,h,bw,bh);
+  for(let r=0;r*bh<h;r++)for(let c=0;c*bw<w;c++){const a=c%8,b=Math.floor(r/2)%8,d=Math.abs(a-3.5)+Math.abs(b-3.5);
+    let col=null;if(d>=3&&d<4)col=BLUE;else if(d<1)col=TURQ;
+    if(col){const x=c*bw+(r%2?bw/2:0);g.fillStyle=col;g.fillRect(x+1,r*bh+1,bw-2,bh-2);}}}
+const cBrick=cv(256,256,(g,w,h)=>bricks(g,w,h,32,11));
+const cBannai=cv(512,512,(g,w,h)=>bannai(g,w,h,32,16));
+const cMosaic=cv(256,256,(g,w,h)=>{g.fillStyle=NAVY;g.fillRect(0,0,w,h);
+  [[0,0],[w,0],[0,h],[w,h],[w/2,h/2]].forEach(([x,y])=>{star(g,x,y,8,58,30,0,TURQ,'#fff',3);star(g,x,y,8,22,11,Math.PI/8,'#f1e7c8');});
+  [[w/2,0],[0,h/2],[w,h/2],[w/2,h]].forEach(([x,y])=>{star(g,x,y,4,26,9,0,'#e9c46a');});
+  g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*w/4,0);g.lineTo(i*w/4,h);g.stroke();g.beginPath();g.moveTo(0,i*h/4);g.lineTo(w,i*h/4);g.stroke();}});
+const cBorder=cv(128,128,(g,w,h)=>{g.fillStyle=TURQ;g.fillRect(0,0,w,h);g.fillStyle=NAVY;
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){if((i+j)%2===0)g.fillRect(i*32+4,j*32+4,24,24);else{g.fillStyle='#fff';g.fillRect(i*32+12,j*32+12,8,8);g.fillStyle=NAVY;}}});
+function tympanum(g,w,h,cx,cy,R){g.fillStyle=NAVY;g.fillRect(0,0,w,h);
+  for(let y=10;y<h;y+=R*.42)for(let x=10;x<w;x+=R*.42)star(g,x+(Math.floor(y/(R*.42))%2?R*.21:0),y,5,R*.06,R*.025,-Math.PI/2,'#e9d9a6');
+  g.globalAlpha=.95;g.beginPath();g.arc(cx,cy,R*1.05,0,7);g.fillStyle='#183a80';g.fill();g.globalAlpha=1;
+  for(let k=0;k<16;k++){const a=k/16*Math.PI*2;star(g,cx+Math.cos(a)*R*.82,cy+Math.sin(a)*R*.82,8,R*.14,R*.07,a,TURQ,'#fff',2);}
+  for(let k=0;k<10;k++){const a=k/10*Math.PI*2+.3;star(g,cx+Math.cos(a)*R*.5,cy+Math.sin(a)*R*.5,6,R*.12,R*.06,a,'#e9c46a','#fff',2);}
+  star(g,cx,cy,10,R*.34,R*.16,-Math.PI/2,TURQ,'#fff',3);star(g,cx,cy,10,R*.16,R*.08,-Math.PI/2,'#f4ecd0');
+  g.strokeStyle='#e9d9a6';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R*1.05,0,7);g.stroke();}
+/* тимпан главного портала: x от -9 до 9 м, y от -1 до 26 м */
+const cTymp=cv(540,810,(g,w,h)=>{tympanum(g,w,h,w/2,h*(1-(17+1)/27),210);
+  const s=30,dy=y=>h-(y+1)*s;g.fillStyle=BLUE;g.fillRect(w/2-130,dy(11),260,dy(0)-dy(11));g.drawImage(cMosaic,w/2-130,dy(11),260,dy(0)-dy(11));
+  g.strokeStyle=TURQ;g.lineWidth=10;g.strokeRect(w/2-130,dy(11),260,dy(0)-dy(11));});
+const cDoor=cv(128,256,(g,w,h)=>{g.fillStyle='#5a3a1e';g.fillRect(0,0,w,h);g.strokeStyle='#3a2410';g.lineWidth=5;
+  for(let i=0;i<2;i++)for(let j=0;j<4;j++){g.strokeRect(10+i*56,10+j*60,50,52);star(g,35+i*56,36+j*60,8,14,7,0,'#7a5530');}
+  g.fillStyle='#c9a14a';g.beginPath();g.arc(w/2,h/2,5,0,7);g.fill();});
+/* ниша двора 2.6 × 4.4 м: дверь + мозаика */
+const cNiche=cv(130,220,(g,w,h)=>{g.drawImage(cMosaic,0,0,w,h*.5);g.drawImage(cMosaic,0,h*.5,w,h*.5);g.fillStyle='rgba(19,42,99,.35)';g.fillRect(0,0,w,h);
+  g.drawImage(cDoor,w/2-34,h-118,68,118);g.strokeStyle=TURQ;g.lineWidth=6;g.strokeRect(w/2-37,h-121,74,124);});
+/* задняя стена айвана 9 × 12 м */
+const cIwan=cv(270,360,(g,w,h)=>{tympanum(g,w,h,w/2,95,80);g.fillStyle=BLUE;g.drawImage(cMosaic,0,h-150,w,150);
+  g.drawImage(cDoor,w/2-45,h-150,90,150);g.strokeStyle=TURQ;g.lineWidth=8;g.strokeRect(w/2-49,h-154,98,158);});
+/* боковые части фасада 12 × 17 м: двухэтажная аркада */
+const cFacade=cv(384,544,(g,w,h)=>{bannai(g,w,h,16,8);const s=32;
+  [[1.2,8.6],[9.2,16.0]].forEach(([y0,y1])=>{const x0=1.6*s,x1=w-1.6*s,t=h-y1*s,b=h-y0*s;g.fillStyle=TURQ;g.fillRect(x0-10,t-10,x1-x0+20,b-t+20);
+    g.save();g.beginPath();const cx=w/2,hw=(x1-x0)/2-14,sp=t+hw*1.0;g.moveTo(cx-hw,b);g.lineTo(cx-hw,sp);g.quadraticCurveTo(cx-hw,t+hw*.2,cx,t+8);g.quadraticCurveTo(cx+hw,t+hw*.2,cx+hw,sp);g.lineTo(cx+hw,b);g.closePath();g.clip();
+    g.drawImage(cMosaic,x0,t,x1-x0,b-t);g.fillStyle='rgba(10,20,50,.35)';g.fillRect(x0,t,x1-x0,b-t);g.restore();
+    g.fillStyle='#e9d9a6';g.fillRect(x0-10,t-10,x1-x0+20,6);});
+  g.drawImage(cBorder,0,0,w,0.9*s);});
+const cWall=cv(256,576,(g,w,h)=>{g.fillStyle='#efe6d3';g.fillRect(0,0,w,h);const dado=h-1.8/9*h;
+  for(let i=0;i<6;i++){g.strokeStyle='rgba(42,100,160,.25)';g.lineWidth=3;g.beginPath();g.arc(w/2,h*.28,30+i*14,0,7);g.stroke();}
+  star(g,w/2,h*.28,8,26,13,0,'rgba(30,74,151,.45)');
+  g.fillStyle=BLUE;g.fillRect(0,dado,w,h-dado);for(let x=0;x<w;x+=32)for(let y=dado;y<h;y+=32){star(g,x+16,y+16,6,13,7,0,'#f1e7c8');}
+  g.fillStyle=TURQ;g.fillRect(0,dado-10,w,10);});
+const cCeil=cv(256,256,(g,w,h)=>{g.fillStyle='#efe6d3';g.fillRect(0,0,w,h);star(g,w/2,h/2,12,100,60,0,'rgba(42,163,184,.35)','rgba(30,74,151,.5)',3);star(g,w/2,h/2,8,40,20,0,'rgba(233,196,106,.6)');});
+const cRug=cv(512,256,(g,w,h)=>{g.fillStyle='#8e1f24';g.fillRect(0,0,w,h);g.strokeStyle='#e9c46a';g.lineWidth=10;g.strokeRect(14,14,w-28,h-28);g.strokeStyle=NAVY;g.lineWidth=14;g.strokeRect(34,34,w-68,h-68);
+  for(let i=0;i<3;i++)star(g,w*(i+1)/4,h/2,8,54,28,0,'#c6553a','#e9c46a',3);});
+const cStone=cv(256,256,(g,w,h)=>{g.fillStyle='#8f8676';g.fillRect(0,0,w,h);[[0,0,128,128],[128,0,128,128],[0,128,128,128],[128,128,128,128]].forEach(r=>{g.fillStyle='hsl(38,'+(10+Math.random()*8)+'%,'+(60+Math.random()*10)+'%)';g.fillRect(r[0]+3,r[1]+3,r[2]-6,r[3]-6);});
+  for(let k=0;k<600;k++){g.fillStyle='rgba(0,0,0,'+Math.random()*.08+')';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const cPave=cv(256,256,(g,w,h)=>{g.fillStyle='#9c8466';g.fillRect(0,0,w,h);for(let r=0;r<16;r++)for(let c=0;c<8;c++){g.fillStyle='hsl(28,'+(25+Math.random()*10)+'%,'+(52+Math.random()*10)+'%)';g.fillRect(c*32+(r%2?16:0)+1,r*16+1,30,14);}});
+const cRib=cv(256,64,(g,w,h)=>{for(let i=0;i<16;i++){g.fillStyle=i%2?'#2fb0c2':'#1d8ea3';g.fillRect(i*16,0,16,h);}});
+const cSky=cv(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#1f55b0');gr.addColorStop(.36,'#6fa3e0');gr.addColorStop(.495,'#e6edf2');gr.addColorStop(.52,'#cdbf9f');gr.addColorStop(1,'#a8987a');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  for(let k=0;k<38;k++){const x=Math.random()*w,y=h*(.16+Math.random()*.3),r=18+Math.random()*46;const c=g.createRadialGradient(x,y,0,x,y,r*1.6);c.addColorStop(0,'rgba(255,255,255,.45)');c.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=c;g.beginPath();g.ellipse(x,y,r*1.9,r*.5,0,0,7);g.fill();}});
+const cMarble=cv(256,256,(g,w,h)=>{g.fillStyle='#e9e5dc';g.fillRect(0,0,w,h);for(let k=0;k<16;k++){g.strokeStyle='rgba(115,110,100,'+(.1+Math.random()*.22)+')';g.lineWidth=.8+Math.random()*2;g.beginPath();let x=Math.random()*w,y=-10;g.moveTo(x,y);while(y<h+10){x+=(Math.random()-.5)*36;y+=16+Math.random()*26;g.lineTo(x,y);}g.stroke();}
+  for(let k=0;k<900;k++){g.fillStyle='rgba(90,80,70,'+Math.random()*.05+')';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const cEarth=cv(512,512,(g,w,h)=>{g.fillStyle='#a38c63';g.fillRect(0,0,w,h);for(let k=0;k<5000;k++){const v=Math.random();g.fillStyle=v<.5?'rgba(80,60,35,.08)':v<.8?'rgba(255,240,210,.08)':'rgba(95,120,55,'+(.15+Math.random()*.25)+')';const r=v<.8?2+Math.random()*4:1+Math.random()*2;g.fillRect(Math.random()*w,Math.random()*h,r,r*(v<.8?1:3));}});
+const cArcade=cv(1024,1228,(g,w,h)=>{bannai(g,w,h,16,8);const st=h/3;for(let k=0;k<3;k++){const y0=k*st;g.drawImage(cBorder,0,y0,w,26);g.drawImage(cBorder,w/2,y0,w/2,26);
+  for(let i=0;i<5;i++){const x0=i*w/5+18,x1=(i+1)*w/5-18,t=y0+60,b=y0+st-24;g.fillStyle=TURQ;g.fillRect(x0-8,t-8,x1-x0+16,b-t+16);g.save();g.beginPath();const cx=(x0+x1)/2,hw=(x1-x0)/2-8;g.moveTo(cx-hw,b);g.lineTo(cx-hw,t+hw);g.quadraticCurveTo(cx-hw,t+hw*.2,cx,t+6);g.quadraticCurveTo(cx+hw,t+hw*.2,cx+hw,t+hw);g.lineTo(cx+hw,b);g.closePath();g.clip();g.drawImage(cMosaic,x0,t,x1-x0,b-t);g.restore();}}});
+[cMosaic,cBorder,cTymp,cIwan,cNiche,cRib,cArcade].forEach(c=>GLZ.add(c));[cBrick,cBannai,cFacade].forEach(c=>BMP.add(c));
+
+/* материалы в «мировых» метрах (для ShapeGeometry/Extrude: UV = координаты) */
+const mBannaiW=M(tx(cBannai,1/4,1/4));
+const mMosaicW=M(tx(cMosaic,1/2,1/2));
+const mBorder=M(tx(cBorder,1/1.2,1/1.2));
+const mBrickW=M(tx(cBrick,1/2,1/2));
+const mWhite=C(0xf1e7c8,{side:THREE.DoubleSide});
+function boxTex(c,size,w,h){return tx(c,w/size,h/size);}
+
+/* ===== свет, небо, земля ===== */
+scene.add(new THREE.HemisphereLight(0xe6f0ff,0x8a7350,0.3));
+const sun=new THREE.DirectionalLight(0xfff0d8,1.7);sun.position.set(70,95,55);sun.target.position.set(10,0,0);scene.add(sun.target);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-75,right:75,top:75,bottom:-75,near:10,far:260});sun.shadow.bias=-0.0008;scene.add(sun);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.MeshBasicMaterial({map:tx(cSky),side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+{const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(10,32,16),new THREE.MeshBasicMaterial({map:tx(cSky),side:THREE.BackSide})));scene.environment=pm.fromScene(es,.03).texture;}
+function setSun(x,z){sun.target.position.set(x,0,z);sun.position.set(x+60,95,z+55);}
+const ground=plane(2400,1645,M(tx(cPave,2400/3,1645/3),{side:THREE.FrontSide}));ground.rotation.x=-Math.PI/2;ground.position.z=-377.5;scene.add(ground);
+
+/* ===== экспонаты (регистрация) ===== */
+const EX=[];
+function tagId(obj,id){obj.traverse(o=>{o.userData.id=id;});}
+
+/* ===== МЕДРЕСЕ УЛУГБЕКА =====
+   x: запад(-41) → восток(40, фасад на площадь); z: север(-28) … юг(28); двор 30×30 м в центре */
+const ulug=new THREE.Group();scene.add(ulug);
+const HW=17;
+/* наружные стены */
+function wallBox(x0,x1,z0,z1,h,c,size){const w=x1-x0,d=z1-z0;const t=tx(c,Math.max(w,d)/size,h/size);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(t,{side:THREE.FrontSide}));return add(m,ulug,(x0+x1)/2,h/2,(z0+z1)/2);}
+wallBox(-41,40,-28,-27,HW,cBannai,4);wallBox(-41,40,27,28,HW,cBannai,4);wallBox(-41,-40,-27,27,HW,cBannai,4);
+wallBox(39,40,-28,-16,HW,cBannai,4);wallBox(39,40,16,28,HW,cBannai,4);
+[[-1],[1]].forEach(([s])=>{const f=plane(12,HW,M(tx(cFacade)));f.rotation.y=Math.PI/2;f.position.set(40.03,HW/2,s*22);ulug.add(f);});
+/* крыша вокруг двора */
+const mRoof=C(0xb08a5a);
+[[-41,40,-28,-15],[-41,40,15,28],[-41,-15,-15,15],[15,38,-15,15]].forEach(r=>{add(new THREE.Mesh(new THREE.BoxGeometry(r[1]-r[0],.5,r[3]-r[2]),mRoof),ulug,(r[0]+r[1])/2,13.25,(r[2]+r[3])/2);});
+/* угловые купольные залы (дарсханы) */
+[[32,-21],[32,21],[-33,-21],[-33,21]].forEach(([x,z])=>{add(new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.6,4.5,28),M(tx(cBrick,6,2),{side:THREE.FrontSide})),ulug,x,15.5,z);
+  add(new THREE.Mesh(new THREE.SphereGeometry(4.6,28,12,0,Math.PI*2,0,Math.PI/2),M(tx(cBrick,8,3),{side:THREE.FrontSide})),ulug,x,17.7,z);});
+
+/* главный портал — пештак (32 × 35 м, арка 18 × 26 м, глубина 6 м) */
+const pish=new THREE.Group();pish.position.set(44,0,0);pish.rotation.y=-Math.PI/2;ulug.add(pish);
+{const s=rectShape(-16,-1,16,35);s.holes.push(holeArch(0,0,18,26));pish.add(extr(s,6,[M(tx(cBannai,1/4,1/4)),M(tx(cMosaic,1/3,1/3))]));
+ const back=new THREE.Shape(archPts(0,-.5,18,26));back.holes.push(holeArch(0,0,6,9.2));const bm=flat(back,M(tx(cTymp,1/18,1/27,.5,1/27)));bm.position.z=5.97;pish.add(bm);
+ const fr=flat(band(0,0,20,27.4,18,26),mBorder);fr.position.z=-.03;pish.add(fr);
+ [[-15.4],[15.4]].forEach(([x])=>{const p=plane(1.2,35,M(boxTex(cBorder,1.2,1.2,35)));p.position.set(x,17.5,-.03);pish.add(p);});
+ const tp=plane(32,1.2,M(boxTex(cBorder,1.2,32,1.2)));tp.position.set(0,34.4,-.03);pish.add(tp);
+ const ins=plane(29.6,1.6,M(boxTex(cBorder,1.6,29.6,1.6)));ins.position.set(0,30.6,-.03);pish.add(ins);}
+tagId(pish,1);
+
+/* минареты */
+const minarets=new THREE.Group();ulug.add(minarets);
+[[40.5,-28.5,33],[40.5,28.5,33],[-41.5,-28.5,19],[-41.5,28.5,19]].forEach(([x,z,h])=>{
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.0,2.6,h,28),M(tx(cBannai,3.6,h/4),{side:THREE.FrontSide})),minarets,x,h/2,z);
+  if(h>25){add(new THREE.Mesh(new THREE.CylinderGeometry(2.7,2.1,1.8,28),M(tx(cMosaic,4,1),{side:THREE.FrontSide})),minarets,x,h+.2,z);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.0,2.0,1.6,28),M(tx(cBorder,6,1),{side:THREE.FrontSide})),minarets,x,h+1.9,z);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,.3,28),C(0x8a6a44)),minarets,x,h+2.8,z);}
+  [h*.35,h*.7].forEach(y=>add(new THREE.Mesh(new THREE.CylinderGeometry(2.0+.6*(1-y/h)+.05,2.0+.6*(1-y/h)+.05,.9,28),M(tx(cBorder,6,1),{side:THREE.FrontSide})),minarets,x,y,z));});
+tagId(minarets,2);
+
+/* стороны двора: стена с двухэтажными нишами + айван */
+function courtSide(theta,ox,oz,opt){
+  const g=new THREE.Group();g.rotation.y=theta;g.position.set(ox*15,0,oz*15);ulug.add(g);
+  const s=rectShape(-15,-1,15,13);s.holes.push(holeArch(0,0,9,12));
+  const NU=[-12.7,-9.3,9.3,12.7];
+  NU.forEach(u=>{s.holes.push(holeArch(u,0,2.6,4.4));s.holes.push(holeArch(u,6.6,2.6,11));});
+  g.add(extr(s,1.2,[mBannaiW,mMosaicW]));
+  const nm=M(tx(cNiche,1/2.6,1/4.4,.5,0));
+  NU.forEach(u=>{[0,6.6].forEach(b=>{if(opt.hujra===u&&b===0)return;const n=flat(shapeArch(0,0,2.6,4.4),nm);n.position.set(u,b,1.19);g.add(n);});
+    const fr=flat(band(u,0,3.1,4.75,2.6,4.4),mBorder);fr.position.z=-.02;g.add(fr);const fr2=flat(band(u,6.6,3.1,11.35,2.6,11),mBorder);fr2.position.z=-.02;g.add(fr2);});
+  const s2=rectShape(-6,-1,6,14);s2.holes.push(holeArch(0,0,9,12));const t=extr(s2,3.8,[mBannaiW,mMosaicW]);t.position.z=1.2;g.add(t);
+  if(opt.back){const b=flat(shapeArch(0,0,9,12),M(tx(cIwan,1/9,1/12,.5,0)));b.position.z=4.99;g.add(b);}
+  add(new THREE.Mesh(new THREE.BoxGeometry(14,2.5,1.2),M(tx(cBannai,3.5,.62),{side:THREE.FrontSide})),g,0,14.25,.6);
+  const fr=flat(band(0,0,10.6,12.8,9,12),mBorder);fr.position.z=-.03;g.add(fr);
+  [-6.4,6.4].forEach(x=>{const p=plane(1.2,15.5,M(boxTex(cBorder,1.2,1.2,15.5)));p.position.set(x,7.75,-.03);g.add(p);});
+  const tp=plane(14,1.2,M(boxTex(cBorder,1.2,14,1.2)));tp.position.set(0,14.9,-.03);g.add(tp);
+  return g;}
+courtSide(Math.PI/2,1,0,{back:false});   /* восток: проход ко входу */
+courtSide(-Math.PI/2,-1,0,{back:false}); /* запад: мечеть */
+courtSide(Math.PI,0,-1,{back:true});     /* север */
+courtSide(0,0,1,{back:true,hujra:9.3});  /* юг: открытая худжра */
+/* пол двора */
+const cf=plane(30,30,M(tx(cStone,30/2.4,30/2.4),{side:THREE.FrontSide}));cf.rotation.x=-Math.PI/2;cf.position.y=.02;ulug.add(cf);
+[[0,-17.6,9,5.2],[0,17.6,9,5.2],[17.6,0,5.2,9],[-17.6,0,5.2,9]].forEach(([x,z,w,d])=>{const f=plane(w,d,M(tx(cStone,w/2.4,d/2.4),{side:THREE.FrontSide}));f.rotation.x=-Math.PI/2;f.position.set(x,.02,z);ulug.add(f);});
+
+/* интерьерные стены */
+function iwall(len,h,x,y,z,ry,c){const p=plane(len,h,M(tx(c||cWall,len/4,1),{side:THREE.FrontSide}));p.position.set(x,y,z);p.rotation.y=ry;ulug.add(p);return p;}
+function ifloor(w,d,x,z,c,size,y){const p=plane(w,d,M(tx(c,w/size,d/size),{side:THREE.FrontSide}));p.rotation.x=-Math.PI/2;p.position.set(x,y||.02,z);ulug.add(p);return p;}
+function iceil(w,d,x,z,y){const p=plane(w,d,M(tx(cCeil,w/4,d/4),{side:THREE.FrontSide}));p.rotation.x=Math.PI/2;p.position.set(x,y,z);ulug.add(p);return p;}
+function doorWall(w,top,x,z,ry,mat){const s=rectShape(-w/2,-1,w/2,top);s.holes.push(holeArch(0,0,6,9.2));const m=flat(s,mat);m.position.set(x,0,z);m.rotation.y=ry;ulug.add(m);return m;}
+
+/* входной коридор (x 20…38) */
+doorWall(12,13,20,0,Math.PI/2,M(tx(cMosaic,1/2,1/2)));
+iwall(18,9,29,4.5,-3,0);iwall(18,9,29,4.5,3,Math.PI);
+ifloor(18,6,29,0,cStone,2.4);iceil(18,6,29,0,9);
+const lc=new THREE.PointLight(0xffd9a0,.9,22,2);lc.position.set(29,7,0);scene.add(lc);
+/* стенд с историей */
+const cBoard=cv(1024,680,(g,w,h)=>{g.fillStyle='#f4ecd8';g.fillRect(0,0,w,h);g.strokeStyle=BLUE;g.lineWidth=16;g.strokeRect(8,8,w-16,h-16);
+  g.fillStyle=NAVY;g.font='bold 60px Segoe UI,Arial';g.textAlign='center';g.fillText('История медресе',w/2,92);g.textAlign='left';
+  const rows=[['1417–1420','строительство при Улугбеке'],['XV век','один из главных научных центров Востока'],['конец XVII в.','занятия прекращены, здание стало зернохранилищем'],['1907','землетрясение: трещины, наклон минаретов'],['1932, 1965','выпрямлены два восточных минарета'],['XX век','реставрация, уровень земли понижен на 2 м']];
+  rows.forEach((r,i)=>{const y=180+i*80;g.fillStyle=TURQ;g.beginPath();g.arc(60,y-14,12,0,7);g.fill();g.fillStyle=BLUE;g.font='bold 36px Segoe UI,Arial';g.fillText(r[0],90,y);g.fillStyle='#222';g.font='32px Segoe UI,Arial';g.fillText(r[1],340,y);});});
+const board=new THREE.Group();ulug.add(board);
+add(new THREE.Mesh(new THREE.BoxGeometry(4.4,2.9,.12),C(0x5a3a1e)),board,28,2.4,-2.88);
+const bp=plane(4.2,2.79,new THREE.MeshStandardMaterial({map:tx(cBoard),roughness:.8}));bp.position.set(28,2.4,-2.81);board.add(bp);
+tagId(board,3);
+
+/* мечеть (x −38…−20) */
+doorWall(18,12,-20,0,Math.PI/2,M(tx(cMosaic,1/2,1/2)));
+iwall(18,12,-29,6,-9,0);iwall(18,12,-29,6,9,Math.PI);iwall(18,12,-38,6,0,Math.PI/2);
+ifloor(18,18,-29,0,cStone,2.4);iceil(18,18,-29,0,12);
+const rug=plane(12,7,new THREE.MeshStandardMaterial({map:tx(cRug),roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.set(-29,.04,0);ulug.add(rug);
+const mih=new THREE.Group();mih.position.set(-36.9,0,0);mih.rotation.y=-Math.PI/2;ulug.add(mih);
+{const s=rectShape(-2.6,-1,2.6,7);s.holes.push(holeArch(0,0,3.2,5.4));mih.add(extr(s,1.0,[mBorder,mMosaicW]));
+ const b=flat(new THREE.Shape(archPts(0,-.5,3.2,5.4)),M(tx(cTymp,1/3.2,1/5.9,.5,.5/5.9)));b.position.z=.99;mih.add(b);
+ const fr=flat(band(0,0,3.9,5.9,3.2,5.4),M(tx(cBorder,1/.6,1/.6)));fr.position.z=-.02;mih.add(fr);}
+tagId(mih,7);
+[-25,-33].forEach(x=>{const l=new THREE.PointLight(0xffd59a,.8,20,2);l.position.set(x,8,0);scene.add(l);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,3.5,6),C(0x333333)),ulug,x,10.2,0);
+  add(new THREE.Mesh(new THREE.SphereGeometry(.45,16,10),new THREE.MeshBasicMaterial({color:0xffe6b0})),ulug,x,8.3,0);});
+
+/* худжра (келья) за южной нишей: x 7.5…11.1, z 16.2…20.2 */
+const huj=new THREE.Group();ulug.add(huj);
+{const s=rectShape(-1.8,-1,1.8,4.6);s.holes.push(holeArch(0,0,2.6,4.4));const f=flat(s,M(tx(cWall,1,4.6/9)));f.position.set(9.3,0,16.2);ulug.add(f);
+ const sw=(len,x,z,ry)=>{const p=plane(len,4.6,M(tx(cWall,len/4,.51,0,.49),{side:THREE.FrontSide}));p.position.set(x,2.3,z);p.rotation.y=ry;ulug.add(p);};
+ sw(4,7.5,18.2,Math.PI/2);sw(4,11.1,18.2,-Math.PI/2);sw(3.6,9.3,20.2,Math.PI);
+ ifloor(3.6,4,9.3,18.2,cStone,1.2,.03);iceil(3.6,4,9.3,18.2,4.6);
+ const r=plane(3.2,3.4,new THREE.MeshStandardMaterial({map:tx(cRug),roughness:1}));r.rotation.x=-Math.PI/2;r.rotation.z=Math.PI/2;r.position.set(9.3,.05,18.3);ulug.add(r);
+ [8.3,10.3].forEach(x=>{const n=flat(shapeArch(0,0,.8,1.3),C(0x3d2a18,{side:THREE.DoubleSide}));n.position.set(x,1.6,20.18);n.rotation.y=Math.PI;ulug.add(n);});
+ add(new THREE.Mesh(new THREE.BoxGeometry(2.6,.12,.9),C(0x2c5a8a)),huj,9.3,.11,19.55);
+ add(new THREE.Mesh(new THREE.BoxGeometry(1.1,.32,.6),C(0x6b4423)),huj,9.3,.3,18.6);
+ [[0,'#7a1f1f'],[1,'#1f3f7a'],[2,'#2e6b3a']].forEach(([i,c])=>add(new THREE.Mesh(new THREE.BoxGeometry(.32,.07,.24),C(c)),huj,8.95,.5+i*.07,18.6));
+ const ast=new THREE.Group();ast.position.set(9.6,.75,18.6);huj.add(ast);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.02,32),C(0xc9a14a,{metalness:.8,roughness:.3})),ast,0,0,0).rotation.x=Math.PI/2;
+ add(new THREE.Mesh(new THREE.TorusGeometry(.2,.015,8,32),C(0xb8902e,{metalness:.8,roughness:.3})),ast,0,0,0);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.03,.05,.3,10),C(0x6b4423)),ast,0,-.25,0);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.08,.08,12),C(0xa0662b)),huj,8.3,1.65,20.0);
+ const fl=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0xffc060}));fl.position.set(8.3,1.73,20.0);huj.add(fl);
+ const lh=new THREE.PointLight(0xffc27a,.9,7,2);lh.position.set(9.3,3.2,18.3);scene.add(lh);huj.userData.light=lh;}
+tagId(huj,5);
+
+/* армиллярная сфера во дворе */
+const arm=new THREE.Group();arm.position.set(0,0,0);ulug.add(arm);
+{add(new THREE.Mesh(new THREE.CylinderGeometry(.75,.95,1.2,8),M(tx(cStone,1,1),{side:THREE.FrontSide})),arm,0,.6,0);
+ const top=new THREE.Group();top.position.y=2.3;arm.add(top);
+ const brass=C(0xc9a14a,{metalness:.85,roughness:.3});
+ add(new THREE.Mesh(new THREE.TorusGeometry(1.0,.04,8,48),brass),top);
+ const mer=add(new THREE.Mesh(new THREE.TorusGeometry(1.05,.04,8,48),brass),top);mer.rotation.y=Math.PI/2;
+ const tilt=new THREE.Group();tilt.rotation.z=(90-39.65)*Math.PI/180;top.add(tilt);
+ add(new THREE.Mesh(new THREE.TorusGeometry(.9,.035,8,48),brass),tilt).rotation.x=Math.PI/2;
+ const ecl=add(new THREE.Mesh(new THREE.TorusGeometry(.85,.05,8,48),C(0x2aa3b8,{metalness:.5,roughness:.4})),tilt);ecl.rotation.x=Math.PI/2+.41;
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,2.4,8),brass),tilt);
+ add(new THREE.Mesh(new THREE.SphereGeometry(.16,20,14),C(0x1d4a97,{metalness:.3,roughness:.4})),top);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.06,.1,.6,10),brass),arm,0,1.3,0);
+ arm.userData.spin=tilt;}
+tagId(arm,6);
+
+/* ===== соседние медресе (упрощённо, для вида площади) ===== */
+function madrasa(o){const g=new THREE.Group();g.position.set(o.x,0,o.z);g.rotation.y=o.theta;scene.add(g);
+  add(new THREE.Mesh(new THREE.BoxGeometry(o.W,o.H,o.D),M(tx(cBannai,o.W/4,o.H/4),{side:THREE.FrontSide})),g,0,o.H/2,o.D/2);
+  const s=rectShape(-o.pw/2,-1,o.pw/2,o.ph);s.holes.push(holeArch(0,0,o.aw,o.ah));const p=extr(s,4,[mBannaiW,mMosaicW]);p.position.z=-4;g.add(p);
+  const b=flat(shapeArch(0,0,o.aw,o.ah),M(tx(cIwan,1/o.aw,1/o.ah,.5,0)));b.position.z=-.04;g.add(b);
+  const fr=flat(band(0,0,o.aw+1.6,o.ah+1.4,o.aw,o.ah),mBorder);fr.position.z=-4.03;g.add(fr);
+  const fw=(o.W-o.pw)/2;[-1,1].forEach(sg=>{const f=plane(fw,o.H,M(tx(cFacade,o.rep||1,1)));f.position.set(sg*(o.pw/2+fw/2),o.H/2,-.03);f.rotation.y=Math.PI;g.add(f);});
+  (o.domes||[]).forEach(([x,z,r,dh,tex])=>{add(new THREE.Mesh(new THREE.CylinderGeometry(r*.92,r*.92,dh,28),M(tx(cMosaic,6,1),{side:THREE.FrontSide})),g,x,o.H+dh/2,z);
+    const d=add(new THREE.Mesh(new THREE.SphereGeometry(r,32,14,0,Math.PI*2,0,Math.PI/2),tex==='rib'?M(tx(cRib,2,1),{side:THREE.FrontSide,roughness:.4}):C(0x2a8fb0,{roughness:.35})),g,x,o.H+dh,z);d.scale.y=1.25;});
+  (o.mins||[]).forEach(([x,z,h])=>{add(new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.2,h,24),M(tx(cBannai,3,h/4),{side:THREE.FrontSide})),g,x,h/2,z);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.3,1.8,1.4,24),M(tx(cMosaic,4,1),{side:THREE.FrontSide})),g,x,h+.5,z);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.6,20,10,0,Math.PI*2,0,Math.PI/2),C(0x2a8fb0,{roughness:.4})),g,x,h+1.2,z);});
+  return g;}
+/* Шердор — напротив, на восточной стороне */
+madrasa({x:108,z:0,theta:Math.PI/2,W:56,D:60,H:17,pw:30,ph:33,aw:17,ah:24,domes:[[-18,9,5.5,5,'rib'],[18,9,5.5,5,'rib']],mins:[[-28.5,.5,31],[28.5,.5,31]]});
+/* Тилля-Кари — на северной стороне */
+madrasa({x:75,z:-46,theta:Math.PI,W:60,D:56,H:15,pw:22,ph:26,aw:12,ah:18,rep:1.6,domes:[[-18,20,8,6]],mins:[[-30.5,.5,18],[30.5,.5,18]]});
+
+/* ===== мраморный цоколь и деревья у Регистана ===== */
+function plinth(x0,x1,z0,z1){const L=Math.max(x1-x0,z1-z0);add(new THREE.Mesh(new THREE.BoxGeometry(x1-x0,1.1,z1-z0),M(tx(cMarble,L/3,.4),{side:THREE.FrontSide,roughness:.45})),ulug,(x0+x1)/2,.55,(z0+z1)/2);}
+plinth(-41.25,40.25,-28.25,-27.9);plinth(-41.25,40.25,27.9,28.25);plinth(-41.25,-40.9,-28,28);plinth(39.9,40.3,-28,-16);plinth(39.9,40.3,16,28);plinth(43.85,44.25,-16,-9.3);plinth(43.85,44.25,9.3,16);
+const leafA=C(0x3e6129,{roughness:.95}),leafB=C(0x31511f,{roughness:.95}),bark=C(0x6b5440,{roughness:1});
+function tree(x,z,kind,sc,parent){const g=new THREE.Group();g.position.set(x,0,z);(parent||scene).add(g);sc=sc||1;
+  if(kind==='p'){add(new THREE.Mesh(new THREE.CylinderGeometry(.16*sc,.28*sc,3*sc,8),bark),g,0,1.5*sc,0);const f=add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.5*sc,2),Math.random()<.5?leafA:leafB),g,0,7*sc,0);f.scale.set(1,3.6,1);}
+  else{add(new THREE.Mesh(new THREE.CylinderGeometry(.28*sc,.45*sc,4.5*sc,8),bark),g,0,2.25*sc,0);
+    [[0,6.2,0,2.6],[1.6,5.4,.6,2],[-1.4,5.6,-.8,2.1],[.3,7.6,-.4,1.8],[-.6,5.2,1.4,1.7]].forEach(([a,b,c,r])=>add(new THREE.Mesh(new THREE.IcosahedronGeometry(r*sc,2),Math.random()<.5?leafA:leafB),g,a*sc,b*sc,c*sc));}
+  return g;}
+for(let x=52;x<=96;x+=8.8)tree(x,52+Math.random()*3,'c',1+Math.random()*.25);
+for(let z=-30;z<=50;z+=9)tree(-56-Math.random()*3,z,'p',1+Math.random()*.3);
+[[60,-36],[96,-34],[100,42],[48,40]].forEach(([x,z])=>tree(x,z,'c',.9));
+
+/* ===== ОБСЕРВАТОРИЯ УЛУГБЕКА (отдельная площадка) =====
+   lx — запад/восток, u — север(−)/юг(+); секстант лежит в плоскости меридиана */
+const OX=0,OZ=700,RS=40.2,YC=29.2,ZB=19;
+function hU(u){if(u<=-14)return 0;if(u<-2.3)return -4.9*(u+14)/11.7;u=Math.min(u,ZB);return YC-RS*Math.cos(Math.asin((ZB-u)/RS));}
+const obs=new THREE.Group();obs.position.set(OX,0,OZ);scene.add(obs);
+{const gs=rectShape(-1200,-1400,1200,255);gs.holes.push(new THREE.Path([P(-1.3,-19.3),P(1.3,-19.3),P(1.3,14),P(-1.3,14)]));
+ const og=new THREE.Mesh(new THREE.ShapeGeometry(gs),M(tx(cEarth,1/6,1/6),{side:THREE.FrontSide}));og.rotation.x=-Math.PI/2;og.position.y=.005;og.receiveShadow=true;obs.add(og);
+ const path=plane(4,90,M(tx(cStone,4/2.4,90/2.4),{side:THREE.FrontSide}));path.rotation.x=-Math.PI/2;path.position.set(0,.02,-62.3);obs.add(path);}
+/* фундамент круглого здания Ø ≈ 46 м */
+const cRough=cv(512,512,(g,w,h)=>{g.fillStyle='#6f604c';g.fillRect(0,0,w,h);let y=0;while(y<h){const rh=26+Math.random()*30;let x=-Math.random()*40;while(x<w){const rw=40+Math.random()*70;g.fillStyle='hsl(34,'+(14+Math.random()*12)+'%,'+(40+Math.random()*16)+'%)';g.fillRect(x+3,y+3,rw-6,rh-6);for(let k=0;k<30;k++){g.fillStyle='rgba(0,0,0,'+Math.random()*.12+')';g.fillRect(x+Math.random()*rw,y+Math.random()*rh,3,3);}x+=rw;}y+=rh;}});BMP.add(cRough);
+const mOld=M(tx(cRough,1/3,1/3));
+const ruins=new THREE.Group();obs.add(ruins);
+for(let k=0;k<4;k++){const a0=k*Math.PI/2+.09,a1=(k+1)*Math.PI/2-.09,sh=new THREE.Shape();sh.absarc(0,0,23.8,a0,a1,false);sh.absarc(0,0,22.6,a1,a0,true);const m=extr(sh,1.2,[mOld,mOld]);m.rotation.x=-Math.PI/2;ruins.add(m);}
+const RAD=[25,45,65,115,135,155,205,225,245,295,315,335].map(d=>d*Math.PI/180);
+RAD.forEach(a=>{const b=add(new THREE.Mesh(new THREE.BoxGeometry(.8,.8,6.4),M(tx(cRough,.3,2.1),{side:THREE.FrontSide})),ruins,19.4*Math.sin(a),.4,19.4*Math.cos(a));b.rotation.y=a;});
+/* траншея секстанта */
+const tr=new THREE.Group();obs.add(tr);
+{const wm=M(tx(cRough,33.3/3,11.6/3),{side:THREE.FrontSide});
+ [[1.3,-Math.PI/2],[-1.3,Math.PI/2]].forEach(([x,r])=>{const w=plane(33.3,11.6,wm);w.position.set(x,-5.8,2.65);w.rotation.y=r;tr.add(w);});
+ const e=plane(2.6,11.6,M(tx(cRough,.9,3.9),{side:THREE.FrontSide}));e.position.set(0,-5.8,19.3);e.rotation.y=Math.PI;tr.add(e);
+ const stm=M(tx(cStone,1,1),{side:THREE.FrontSide,color:new THREE.Color(0xcfc6b6)});
+ for(let u=-14;u<19.2;u+=.4){const top=hU(u+.2),w=u<-2.3?2.6:.9;add(new THREE.Mesh(new THREE.BoxGeometry(w,top+11.8,.41),stm),tr,0,(top-11.8)/2,u+.2);}
+ [[-4,5],[-8,14]].forEach(([y,u])=>{const l=new THREE.PointLight(0xffd9a0,.9,16,2);l.position.set(0,y,u);obs.add(l);});}
+const railGeo=new THREE.BoxGeometry(.85,.9,.68),tickGeo=new THREE.BoxGeometry(.87,.03,.04);
+const mRail=M(tx(cMarble,.5,.5),{side:THREE.FrontSide,roughness:.35}),mRail5=M(tx(cMarble,.5,.5),{side:THREE.FrontSide,roughness:.35,color:new THREE.Color(0xd8d0c0)}),mTick=C(0x3a2a1a);
+function rails(d0,d1,grp,ghostMat){for(let d=d0;d<d1;d++){const t=(d+.5)*Math.PI/180,u=ZB-RS*Math.sin(t),y=YC-RS*Math.cos(t);
+  [-1,1].forEach(sg=>{const b=add(new THREE.Mesh(railGeo,ghostMat||(d%5===0?mRail5:mRail)),grp,sg*.875,y-Math.cos(t)*.15,u-Math.sin(t)*.15);b.rotation.x=t;
+    if(!ghostMat){const t2=d*Math.PI/180,u2=ZB-RS*Math.sin(t2),y2=YC-RS*Math.cos(t2);const k=add(new THREE.Mesh(tickGeo,mTick),grp,sg*.875,y2+Math.cos(t2)*.31,u2+Math.sin(t2)*.31);k.rotation.x=t2;}});}}
+const sext=new THREE.Group();obs.add(sext);rails(0,32,sext);tagId(sext,10);
+/* парапеты */
+{const pm=M(tx(cMarble,2,.3),{side:THREE.FrontSide,roughness:.5});
+ [[-1.9],[1.9]].forEach(([x])=>{add(new THREE.Mesh(new THREE.BoxGeometry(.35,1,9.8),pm),obs,x,.5,-8.7);add(new THREE.Mesh(new THREE.BoxGeometry(.35,1,22.6),pm),obs,x,.5,8.3);});
+ add(new THREE.Mesh(new THREE.BoxGeometry(4.15,1,.35),pm),obs,0,.5,19.75);}
+/* павильон над входом в траншею */
+const pav=new THREE.Group();obs.add(pav);
+{const bm=M(tx(cBannai,3,2));
+ [-4.85,4.85].forEach(x=>add(new THREE.Mesh(new THREE.BoxGeometry(.7,7.5,12.7),M(tx(cBannai,3,2),{side:THREE.FrontSide})),pav,x,3.75,-10.15));
+ const rg=new THREE.CylinderGeometry(5.2,5.2,12.7,28,1,true,Math.PI/2,Math.PI);rg.rotateX(Math.PI/2);add(new THREE.Mesh(rg,M(tx(cBrick,4,6))),pav,0,7.5,-10.15);
+ const n=new THREE.Group();n.position.z=-17.3;pav.add(n);const s1=rectShape(-5.8,-1,5.8,12.9);s1.holes.push(holeArch(0,0,4,6.6));n.add(extr(s1,.8,[mBannaiW,mMosaicW]));
+ const f1=flat(band(0,0,5.4,7.6,4,6.6),mBorder);f1.position.z=-.03;n.add(f1);
+ [[-5.2],[5.2]].forEach(([x])=>{const p=plane(1.2,12.9,M(boxTex(cBorder,1.2,1.2,12.9)));p.position.set(x,6.45,-.03);n.add(p);});
+ const tp=plane(11.6,1.2,M(boxTex(cBorder,1.2,11.6,1.2)));tp.position.set(0,12.3,-.03);n.add(tp);
+ const ty=flat(band(0,6.6,11.6,12.2,4,6.6),mMosaicW);
+ const s=new THREE.Group();s.position.z=-3;s.rotation.y=Math.PI;pav.add(s);const s2=rectShape(-5.8,-1,5.8,12.9);s2.holes.push(holeArch(0,0,6,7.6));s.add(extr(s2,.8,[mBannaiW,mMosaicW]));
+ const f2=flat(band(0,0,7.4,8.6,6,7.6),mBorder);f2.position.z=-.03;s.add(f2);
+ const l=new THREE.PointLight(0xffdcae,.8,18,2);l.position.set(0,6,-10);obs.add(l);}
+tagId(pav,12);tagId(ruins,12);
+/* могила В. Л. Вяткина */
+const tomb=new THREE.Group();tomb.position.set(6,0,2);obs.add(tomb);
+{add(new THREE.Mesh(new THREE.BoxGeometry(1.5,.35,2.4),M(tx(cMarble,1,1),{side:THREE.FrontSide,roughness:.4})),tomb,0,.18,0);
+ add(new THREE.Mesh(new THREE.BoxGeometry(1.1,1.2,.24),C(0x3b3a3c,{roughness:.35})),tomb,0,.95,-1.0);
+ const c=cv(256,256,(g,w,h)=>{g.fillStyle='#3b3a3c';g.fillRect(0,0,w,h);g.fillStyle='#e8d9a8';g.textAlign='center';g.font='bold 34px Segoe UI,Arial';g.fillText('В. Л. ВЯТКИН',w/2,110);g.font='24px Segoe UI,Arial';g.fillText('археолог',w/2,150);star(g,w/2,205,8,22,11,0,'#e8d9a8');});
+ const pl=plane(1.0,1.0,new THREE.MeshStandardMaterial({map:tx(c),roughness:.4}));pl.position.set(0,.98,-.87);tomb.add(pl);}
+tagId(tomb,11);
+/* холмы и деревья */
+const hillM=C(0x8c7f5c,{roughness:1});
+[[-290,-220,140,34],[320,-170,150,40],[380,150,160,32],[-350,220,150,36],[60,-400,180,44],[-90,430,170,34]].forEach(([x,u,r,h])=>add(new THREE.Mesh(new THREE.ConeGeometry(r,h,22,2),hillM),obs,x,h/2-1,u));
+for(let u=-90;u<=-30;u+=7){tree(-9,u,'p',1.1+Math.random()*.2,obs);tree(9,u,'p',1.1+Math.random()*.2,obs);}
+[[58,18],[-34,30],[50,-50],[-40,-46],[-30,58],[64,64]].forEach(([x,u])=>tree(x,u,'c',1+Math.random()*.3,obs));
+/* реконструкция здания: трёхэтажный цилиндр Ø 46 м, высота около 30 м */
+const ghost=new THREE.Group();ghost.visible=false;obs.add(ghost);
+{const gm=M(tx(cArcade,6,1),{transparent:true,opacity:.55,depthWrite:false});
+ add(new THREE.Mesh(new THREE.CylinderGeometry(23.8,23.8,30,72,1,true),gm),ghost,0,15,0);
+ add(new THREE.Mesh(new THREE.CylinderGeometry(24.4,24.4,1.2,72,1,true),M(tx(cBorder,40,1),{transparent:true,opacity:.7,depthWrite:false})),ghost,0,30,0);
+ rails(32,80,ghost,M(tx(cMarble,.5,.5),{transparent:true,opacity:.6,depthWrite:false}));
+ ghost.traverse(o=>{o.userData.ghost=true;o.castShadow=false;});}
+function walkObs(lx,u){
+  if(Math.abs(lx)<.42&&u>-16.4&&u<18.8)return hU(u);
+  if(Math.abs(lx)<2.1&&u>-14.3&&u<20.1)return null;
+  if(Math.abs(lx)>4.2&&Math.abs(lx)<5.4&&u>-17.4&&u<-2.8)return null;
+  if(u>-17.6&&u<-16.2&&Math.abs(lx)>1.9&&Math.abs(lx)<6)return null;
+  if(u>-4.1&&u<-2.7&&Math.abs(lx)>2.9&&Math.abs(lx)<6)return null;
+  const r=Math.hypot(lx,u),a=Math.atan2(lx,u);
+  if(r>22.3&&r<24.1){const q=Math.PI/2,m=((a%q)+q)%q;if(Math.min(m,q-m)*r>1.9)return null;}
+  if(r>15.8&&r<22.9){for(const d of RAD){let df=Math.abs(a-d);df=Math.min(df,Math.PI*2-df);if(df<1&&Math.abs(Math.sin(df)*r)<.75)return null;}}
+  if(Math.abs(lx-6)<1.1&&Math.abs(u-2)<1.6)return null;
+  if(Math.abs(lx)>200||u<-240||u>300)return null;
+  return 0;}
+function walkH(x,z){if(z>440)return walkObs(x-OX,z-OZ);return walkable(x,z)?0:null;}
+function inTr(p){return Math.abs(p.x-OX)<.6&&p.z-OZ>-14.5&&p.z-OZ<19.2;}
+function obsRoute(a,b){const o=[],ua=a.z-OZ,ub=b.z-OZ,A=inTr(a),B=inTr(b),V=u=>new THREE.Vector3(OX,hU(u)+1.7,OZ+u);
+  if(A&&B){const st=ua<ub?1.5:-1.5;for(let u=ua+st;st>0?u<ub:u>ub;u+=st)o.push(V(u));}
+  else if(A){for(let u=ua-1.5;u>-15;u-=1.5)o.push(V(u));o.push(new THREE.Vector3(OX,1.7,OZ-16));o.push(new THREE.Vector3(OX,1.7,OZ-22));}
+  else if(B){o.push(new THREE.Vector3(OX,1.7,OZ-26));o.push(new THREE.Vector3(OX,1.7,OZ-16));for(let u=-15;u<ub;u+=1.5)o.push(V(u));}
+  return o;}
+
+/* ===== метки ===== */
+function label(n,text){const c=cv(800,160,(g,w,h)=>{g.fillStyle='rgba(10,20,42,.9)';const r=76;g.beginPath();g.moveTo(r,6);g.arcTo(w-6,6,w-6,h-6,r);g.arcTo(w-6,h-6,6,h-6,r);g.arcTo(6,h-6,6,6,r);g.arcTo(6,6,w-6,6,r);g.fill();
+  g.strokeStyle='#7fd8e6';g.lineWidth=4;g.stroke();g.fillStyle=TURQ;g.beginPath();g.arc(80,80,56,0,7);g.fill();g.fillStyle='#fff';g.font='bold 64px Segoe UI,Arial';g.textAlign='center';g.fillText(String(n),80,103);
+  g.textAlign='left';g.font='bold 50px Segoe UI,Arial';g.fillText(text,154,98);});
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx(c),transparent:true,sizeAttenuation:false}));s.scale.set(.24,.048,1);s.renderOrder=5;return s;}
+
+const SPOTS=[
+ {short:'Регистан',lab:[70,6,10],cam:[96,1.7,6],look:[44,16,0],
+  title:'Площадь Регистан',sub:'Самарканд · объект ЮНЕСКО',
+  text:['Регистан — главная площадь старого Самарканда. Название переводится как «песчаное место».','Площадь окружают три медресе: Улугбека (1417–1420), Шердор (1619–1636) и Тилля-Кари (1646–1660).','Медресе Улугбека — самое древнее из трёх. Оно стоит на западной стороне площади.']},
+ {short:'Пештак',lab:[46,29.5,0],cam:[66,1.7,0],look:[44,20,0],
+  title:'Пештак — главный портал',sub:'Высота около 35 метров',
+  text:['Пештак — огромный портал с аркой. Он почти вдвое выше стен здания. Само медресе имеет размер примерно 81 × 56 метров.','Фасад украшен глазурованным кирпичом синего и голубого цвета и мозаикой с геометрическим узором.','В глубине арки — мозаика из звёзд. Её часто связывают с увлечением Улугбека астрономией.']},
+ {short:'Минареты',lab:[44,37.5,-28.5],cam:[60,1.7,-12],look:[40.5,24,-28.5],
+  title:'Минареты',sub:'Четыре башни по углам',
+  text:['По углам медресе стояли четыре минарета. Два восточных, со стороны площади, сохранились полностью.','После сильного землетрясения 1907 года минареты наклонились.','Северо-восточный минарет выпрямили в 1932 году, а юго-восточный — в 1965 году.']},
+ {short:'История',lab:[28,5.6,-1.6],cam:[28,1.7,.9],look:[28,2.3,-3],
+  title:'История медресе',sub:'От XV века до наших дней',
+  text:['Медресе построил Улугбек — внук Тимура, правитель Самарканда и учёный. Здесь учились более ста студентов.','В медресе изучали математику, астрономию, богословие и философию.','С конца XVII века занятия прекратились, и больше ста лет здание служило зернохранилищем.']},
+ {short:'Двор',lab:[-9,8.5,-9],cam:[11,1.7,11],look:[-7,5,-7],
+  title:'Двор и айваны',sub:'Сердце медресе',
+  text:['Квадратный двор вымощен камнем. С каждой стороны — айван: высокий сводчатый зал, открытый во двор.','По периметру двора — двухэтажные худжры, кельи студентов. В углах здания были купольные залы для занятий.','Такой план называют «четырёхайванным». Он типичен для архитектуры Средней Азии.']},
+ {short:'Худжра',lab:[9.3,5.6,14.2],cam:[9.3,1.6,16.5],look:[9.3,1.0,20.2],
+  title:'Худжра — келья студента',sub:'Здесь жили и учились',
+  text:['Худжра — маленькая комната, где студент жил и занимался.','В стенах — ниши для книг и вещей, на полу — ковёр и курпача. Свет давал масляный светильник.','Худжры расположены в два этажа вокруг всего двора.']},
+ {short:'Улугбек',lab:[0,4.6,0],cam:[4.2,1.9,4.2],look:[0,2.1,0],
+  title:'Улугбек — астроном',sub:'Армиллярная сфера (модель прибора)',
+  text:['Улугбек (1394–1449) был не только правителем, но и великим учёным.','В 1420-х годах он построил в Самарканде обсерваторию с огромным секстантом.','Его звёздный каталог «Зидж-и Гурагани» содержит координаты 1018 звёзд.']},
+ {short:'Мечеть',lab:[-17.5,10.6,0],cam:[-23,1.7,0],look:[-38,3,0],
+  title:'Мечеть и михраб',sub:'Западная часть медресе',
+  text:['Мечеть находится на главной оси здания, прямо напротив входа.','Михраб — ниша в стене, которая указывает направление на Мекку.','Медресе было одновременно школой, общежитием и местом молитвы.']}
+];
+/* привязка частей здания к рассказам: 1 пештак, 2 минареты, 3 стенд, 5 худжра, 6 сфера, 7 михраб */
+SPOTS.forEach(s=>s.loc='reg');
+SPOTS.push(
+ {loc:'obs',short:'Обсерватория',lab:[OX,15.5,OZ-10],cam:[OX+34,4.5,OZ+42],look:[OX,1,OZ-3],
+  title:'Обсерватория Улугбека',sub:'Построена в 1428–1429 годах',
+  text:['Обсерваторию Улугбек построил на холме рядом с Самаркандом в 1428–1429 годах.','По воспоминаниям Бабура, это было трёхэтажное круглое здание, украшенное глазурованной плиткой: диаметр около 46 м, высота около 30 м.','В 1449 году обсерваторию разрушили. Сегодня видны только фундамент и подземная часть секстанта. Нажмите «Реконструкция», чтобы увидеть здание целиком.']},
+ {loc:'obs',short:'Секстант',lab:[OX,3.4,OZ+8],cam:[OX,hU(17.5)+1.7,OZ+17.5],look:[OX,-5.5,OZ-2],
+  title:'Гигантский секстант',sub:'Радиус 40,2 метра',
+  text:['Главный инструмент — огромный секстант, установленный в плоскости меридиана. Его радиус — 40,2 м.','Он стоит в траншее, вырубленной в скале: ширина около 2 м, глубина 11 м. Две параллельные дуги облицованы мраморными плитами.','Каждому градусу дуги соответствует 70 см. Сохранилась нижняя часть дуги длиной 32°.']},
+ {loc:'obs',short:'Открытие',lab:[OX+6,3.4,OZ+2],cam:[OX+9.5,1.7,OZ+7.5],look:[OX+6,.9,OZ+1],
+  title:'Открытие обсерватории',sub:'Археолог В. Л. Вяткин',
+  text:['Остатки обсерватории нашёл археолог В. Л. Вяткин в 1908 году.','По его желанию Вяткин похоронен здесь же, рядом с секстантом.','Главный труд обсерватории — каталог 1018 звёзд. Его издали в Оксфорде в 1665 году. Такая точность была непревзойдённой до наблюдений Тихо Браге.']});
+const TAG2SPOT={1:1,2:2,3:3,5:5,6:6,7:7,10:9,11:10,12:8};
+const NEAR=[[80,0,22],[50,0,10],[44,-24,8],[28,-1,5],[-8,8,10],[9.3,18,3],[0,0,4.5],[-29,0,9],[OX+28,OZ+28,22],[OX,OZ+3,7],[OX+6,OZ+2,4]];
+SPOTS.forEach((s,i)=>s.near=NEAR[i]);
+SPOTS.forEach((s,i)=>{const l=label(i+1,s.short);l.position.set(...s.lab);l.userData.spot=i;scene.add(l);s.sprite=l;s.ly=s.lab[1];});
+
+/* ===== передвижение: где можно ходить ===== */
+const R=[ /* [x0,x1,z0,z1] — внутренние зоны */
+ [38.4,45.5,-8.2,8.2],[37.4,38.8,-2.6,2.6],[20.4,37.6,-2.6,2.6],[19.4,20.6,-2.6,2.6],[14.4,19.6,-4.1,4.1],
+ [-14.6,14.6,-14.6,14.6],[-19.6,-14.4,-4.1,4.1],[-20.6,-19.4,-2.6,2.6],[-37.5,-20.4,-8.6,8.6],
+ [-4.1,4.1,14.4,19.6],[-4.1,4.1,-19.6,-14.4],[8.5,10.1,14.4,16.6],[7.9,10.7,16.4,19.8]];
+const MINS=[[40.5,-28.5],[40.5,28.5],[-41.5,-28.5],[-41.5,28.5]];
+function walkable(x,z){
+  if(Math.hypot(x,z)<1.4)return false; /* сфера */
+  if(x>8.6&&x<10&&z>18.2&&z<19)return false; /* столик */
+  for(const r of R)if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])return true;
+  if(x<-58||x>101||z<-37||z>58)return false;
+  if(x>-41.6&&x<40.6&&z>-28.6&&z<28.6)return false;
+  if(x>37&&x<44.5&&z>-16.5&&z<16.5)return false;
+  for(const m of MINS)if(Math.hypot(x-m[0],z-m[1])<3.1)return false;
+  return true;}
+
+/* граф маршрутов для «полёта» между зонами */
+const NODES={O:[54,0],T:[41,0],C:[29,0],E:[17,0],Q:[8,0],W:[-17,0],Mo:[-24,0],H:[9.3,12.5],D:[9.3,15.6],Rm:[9.3,17.4]};
+const EDGES=[['O','T'],['T','C'],['C','E'],['E','Q'],['Q','W'],['W','Mo'],['Q','H'],['H','D'],['D','Rm']];
+function zoneOf(x,z){if(z>15.6&&x>7&&x<11.6)return'room';
+  if((Math.abs(x)<15.2&&Math.abs(z)<15.2)||(Math.abs(x)<4.5&&Math.abs(z)<20))return'court';
+  if(x>=15.2&&x<45.5&&Math.abs(z)<9)return'corr';
+  if(x<-15.2&&x>-38.5&&Math.abs(z)<9.5)return'mosque';return'out';}
+function entry(zone,x,z){if(zone==='out')return'O';if(zone==='room')return'Rm';if(zone==='mosque')return'Mo';if(zone==='court')return'Q';
+  let best='C',bd=1e9;['T','C','E'].forEach(k=>{const d=Math.abs(NODES[k][0]-x);if(d<bd){bd=d;best=k;}});return best;}
+function route(a,b){const prev={},q=[a];prev[a]=null;while(q.length){const n=q.shift();if(n===b)break;EDGES.forEach(([u,v])=>{[[u,v],[v,u]].forEach(([p,r])=>{if(p===n&&!(r in prev)){prev[r]=n;q.push(r);}});});}
+  const out=[];let c=b;while(c){out.unshift(c);c=prev[c];}return out;}
+
+/* ===== состояние камеры ===== */
+const pos=new THREE.Vector3(96,1.7,6);let yaw=Math.atan2(52,6)*0+Math.PI/2,pitch=.18;
+const joy={x:0,y:0};let fly=null,tourTok=0,tourOn=false;
+function stopTour(){tourTok++;tourOn=false;const b=$('btnTour');if(b){b.classList.remove('on');b.textContent='▶ Экскурсия';}}
+function userInput(){fly=null;if(tourOn)stopTour();if(orbit)exitOrbit();}
+let orbit=null,saved=null;const vel=new THREE.Vector3();let stepAcc=0,bob=0;
+
+let curLoc='reg',tpBusy=false;
+function mark(i){document.querySelectorAll('.ex').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));}
+function goTo(i){const s=SPOTS[i];hidePanel();
+  const [cx,cy,cz]=s.cam,[lx,ly,lz]=s.look;const dx=lx-cx,dz=lz-cz;
+  const fy=Math.atan2(-dx,-dz),fp=Math.atan2(ly-cy,Math.hypot(dx,dz));const T=new THREE.Vector3(cx,cy,cz);
+  if(s.loc!==curLoc){tpBusy=true;fly=null;$('fade').classList.add('on');
+    setTimeout(()=>{pos.copy(T);yaw=fy;pitch=fp;setLoc(s.loc);mark(i);setTimeout(()=>{$('fade').classList.remove('on');tpBusy=false;showPanel(i);},450);},550);return;}
+  let pts=[pos.clone()];
+  if(s.loc==='reg'){const za=zoneOf(pos.x,pos.z),zb=zoneOf(cx,cz);if(za!==zb)route(entry(za,pos.x,pos.z),entry(zb,cx,cz)).forEach(k=>pts.push(new THREE.Vector3(NODES[k][0],1.7,NODES[k][1])));}
+  else pts=pts.concat(obsRoute(pos,T));
+  pts.push(T);
+  let L=0;const seg=[];for(let k=1;k<pts.length;k++){const d=pts[k].distanceTo(pts[k-1]);seg.push(d);L+=d;}
+  fly={t:0,dur:Math.min(9,Math.max(1.4,L/7)),pts,seg,L,fy,fp,done:()=>showPanel(i)};mark(i);}
+const marker=new THREE.Mesh(new THREE.RingGeometry(.35,.5,32),new THREE.MeshBasicMaterial({color:0x2ae0f0,transparent:true,opacity:0,depthWrite:false}));marker.rotation.x=-Math.PI/2;scene.add(marker);
+function walkTo(x,z){const h=walkH(x,z);if(h===null)return false;hidePanel();const T=new THREE.Vector3(x,h+1.7,z);let pts=[pos.clone()];
+  if(curLoc==='reg'){const za=zoneOf(pos.x,pos.z),zb=zoneOf(x,z);if(za!==zb)route(entry(za,pos.x,pos.z),entry(zb,x,z)).forEach(k=>pts.push(new THREE.Vector3(NODES[k][0],1.7,NODES[k][1])));}
+  else pts=pts.concat(obsRoute(pos,T));
+  pts.push(T);let L=0;const seg=[];for(let k=1;k<pts.length;k++){const d=pts[k].distanceTo(pts[k-1]);seg.push(d);L+=d;}
+  if(L<.3)return true;const A=pts[pts.length-2];
+  fly={t:0,dur:Math.max(.5,L/4.6),pts,seg,L,fy:Math.atan2(-(T.x-A.x),-(T.z-A.z)),fp:0,walk:true,done:null};
+  marker.position.set(x,h+.04,z);marker.material.opacity=1;return true;}
+function walkNear(x,z){for(let r=0;r<=8;r+=.75)for(let k=0;k<16;k++){const a=k/16*Math.PI*2,px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;if(walkH(px,pz)!==null)return walkTo(px,pz);if(r===0)break;}return false;}
+function angTo(a,b){let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d;}
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+
+function showPanel(i){const s=SPOTS[i];
+  $('panel').innerHTML='<h2>'+s.title+'</h2><div class="sub">'+s.sub+'</div>'+s.text.map((t,k)=>'<p'+(k===s.text.length-1?' class="fact"':'')+'>'+t+'</p>').join('')+'<button class="btn" id="pc">Закрыть</button>';
+  $('panel').classList.add('show');$('pc').onclick=hidePanel;}
+function hidePanel(){$('panel').classList.remove('show');}
+
+/* джойстик */
+const joyEl=$('joy'),knob=$('knob');let joyId=null;
+function joyMove(e){const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const Rr=r.width/2-12,l=Math.hypot(dx,dy);if(l>Rr){dx*=Rr/l;dy*=Rr/l;}
+  const kc=(r.width-knob.offsetWidth)/2-3;knob.style.left=(kc+dx)+'px';knob.style.top=(kc+dy)+'px';joy.x=dx/Rr;joy.y=dy/Rr;}
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;try{joyEl.setPointerCapture(e.pointerId);}catch(_){ }userInput();joyMove(e);e.preventDefault();});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;knob.style.left='';knob.style.top='';};
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+
+/* обзор пальцем + касание */
+let lookId=null,lx=0,ly=0,sx=0,sy=0,st=0,moved=false;
+canvas.addEventListener('pointerdown',e=>{if(orbit){exitOrbit();return;}if(lookId!==null)return;lookId=e.pointerId;try{canvas.setPointerCapture(e.pointerId);}catch(_){ }lx=sx=e.clientX;ly=sy=e.clientY;st=performance.now();moved=false;});
+canvas.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+  if(moved||Math.hypot(e.clientX-sx,e.clientY-sy)>10){if(!moved)userInput();moved=true;yaw+=dx*.005;pitch=Math.max(-1.1,Math.min(1.25,pitch+dy*.004));}});
+canvas.addEventListener('pointerup',e=>{if(e.pointerId!==lookId)return;lookId=null;if(!moved&&performance.now()-st<600)tap(e.clientX,e.clientY);});
+canvas.addEventListener('pointercancel',()=>{lookId=null;});
+const ray=new THREE.Raycaster();
+function tap(x,y){ray.setFromCamera(new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1),camera);
+  const hits=ray.intersectObjects(scene.children,true);
+  for(const h of hits){const o=h.object;if(o===sky||o===marker||o.userData.ghost)continue;
+    if(o.userData.spot!==undefined){userInput();showPanel(o.userData.spot);return;}
+    if(o.userData.id!==undefined&&TAG2SPOT[o.userData.id]!==undefined&&h.distance<60){userInput();showPanel(TAG2SPOT[o.userData.id]);return;}
+    if(o instanceof THREE.Sprite)continue;
+    if(h.face){const n=h.face.normal.clone().transformDirection(o.matrixWorld);if(n.y>.6){userInput();walkNear(h.point.x,h.point.z);return;}}
+    break;}
+  hidePanel();}
+
+/* клавиатура — запасной вариант */
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(/Arrow|Key[WASD]/.test(e.code))userInput();});addEventListener('keyup',e=>{keys[e.code]=false;});
+
+/* нижняя панель */
+const bar=$('bar');
+const bt=document.createElement('button');bt.className='btn';bt.id='btnTour';bt.textContent='▶ Экскурсия';bt.style.background='rgba(42,159,180,.92)';
+bt.onclick=()=>{if(tourOn){stopTour();return;}startTour();};
+const dlist=$('dlist');
+(function(){[['reg','🕌 Медресе Улугбека'],['obs','🔭 Обсерватория Улугбека']].forEach(([L,t])=>{const h=document.createElement('h3');h.textContent=t;dlist.appendChild(h);const g=document.createElement('div');g.className='grid';dlist.appendChild(g);
+  SPOTS.forEach((s,i)=>{if(s.loc!==L)return;const b=document.createElement('button');b.className='btn ex';b.dataset.i=i;b.innerHTML='<b>'+(i+1)+'</b>'+s.title;b.onclick=()=>{$('drawer').classList.remove('show');userInput();goTo(i);};g.appendChild(b);});});})();
+$('dclose').onclick=()=>$('drawer').classList.remove('show');
+const ORB={reg:{c:new THREE.Vector3(12,4,-6),r:95,h:62},obs:{c:new THREE.Vector3(OX,2,OZ),r:70,h:38}};
+let orbBtn=null;
+function startOrbit(){userInput();hidePanel();saved={p:pos.clone(),y:yaw,pt:pitch};const o=ORB[curLoc];orbit={a:Math.atan2(pos.x-o.c.x,pos.z-o.c.z),c:o.c,r:o.r,h:o.h,t:0,from:pos.clone()};if(orbBtn){orbBtn.classList.add('on');orbBtn.textContent='✋ Выйти из облёта';}}
+function exitOrbit(){if(!orbit)return;orbit=null;if(saved){pos.copy(saved.p);yaw=saved.y;pitch=saved.pt;}if(orbBtn){orbBtn.classList.remove('on');orbBtn.textContent='🚁 Облёт';}}
+/* звук: шаги, ветер, птицы (синтез, без файлов) */
+let AC=null,master=null,noiseBuf=null,muted=false;
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+  noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const w=AC.createBufferSource();w.buffer=noiseBuf;w.loop=true;const lf=AC.createBiquadFilter();lf.type='lowpass';lf.frequency.value=380;const wg=AC.createGain();wg.gain.value=.035;w.connect(lf);lf.connect(wg);wg.connect(master);w.start();
+  setInterval(()=>{if(!AC||muted||Math.random()<.45)return;const z=curLoc==='reg'?zoneOf(pos.x,pos.z):'out';if(z!=='out'&&z!=='court')return;const t=AC.currentTime;for(let k=0;k<2+Math.floor(Math.random()*3);k++){const o=AC.createOscillator(),g=AC.createGain(),t0=t+k*.16,f=2600+Math.random()*1400;o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*1.35,t0+.08);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.035,t0+.02);g.gain.exponentialRampToValueAtTime(.0005,t0+.12);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.14);}},2600);
+}catch(e){AC=null;}}
+function footstep(){if(!AC||muted)return;try{const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=(curLoc==='obs'&&!inTr(pos)?420:850)+Math.random()*300;f.Q.value=1.3;const g=AC.createGain(),t=AC.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.13);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.8,.15);}catch(e){}}
+function setLoc(loc){curLoc=loc;bar.innerHTML='';
+  SPOTS.forEach(s=>{s.sprite.visible=s.loc===loc;});
+  const mk=(txt,fn,cls)=>{const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.onclick=fn;bar.appendChild(b);return b;};
+  mk('📍 Места',()=>{userInput();$('drawer').classList.add('show');});
+  orbBtn=mk('🚁 Облёт',()=>{orbit?exitOrbit():startOrbit();});
+  bar.appendChild(bt);
+  if(loc==='obs')mk('🏛 Реконструкция',function(){ghost.visible=!ghost.visible;this.classList.toggle('on',ghost.visible);},ghost.visible?'on':'');
+  mk(loc==='reg'?'🔭 Обсерватория':'🕌 Медресе',()=>{userInput();goTo(loc==='reg'?8:0);});
+  mk(muted?'🔇':'🔊',function(){muted=!muted;if(master)master.gain.value=muted?0:1;this.textContent=muted?'🔇':'🔊';});
+  if(loc==='obs')setSun(OX,OZ);else setSun(10,0);
+  buildMapBase();
+  $('title').innerHTML=loc==='reg'?'Медресе Улугбека<small>Самарканд, площадь Регистан · 1417–1420</small>':'Обсерватория Улугбека<small>Самарканд · 1428–1429</small>';}
+/* мини-карта */
+const mapC=$('map'),mctx=mapC.getContext('2d'),mapBase=document.createElement('canvas');mapBase.width=520;mapBase.height=400;
+const MAPV={reg:{cx:22,cz:-5,sc:2.55},obs:{cx:OX,cz:OZ,sc:4.6}};
+function w2m(x,z){const v=MAPV[curLoc];return[260+(x-v.cx)*v.sc,200+(z-v.cz)*v.sc];}
+function m2w(mx,my){const v=MAPV[curLoc];return[(mx-260)/v.sc+v.cx,(my-200)/v.sc+v.cz];}
+function buildMapBase(){const g=mapBase.getContext('2d'),W=520,H=400;g.clearRect(0,0,W,H);
+  const rect=(x0,z0,x1,z1,c)=>{const a=w2m(x0,z0),b=w2m(x1,z1);g.fillStyle=c;g.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);};
+  const circ=(x,z,r,c,st)=>{const a=w2m(x,z);g.beginPath();g.arc(a[0],a[1],r*MAPV[curLoc].sc,0,7);if(st){g.strokeStyle=c;g.lineWidth=st*MAPV[curLoc].sc;g.stroke();}else{g.fillStyle=c;g.fill();}};
+  if(curLoc==='reg'){g.fillStyle='#c4a982';g.fillRect(0,0,W,H);
+    rect(-41,-28,40,28,'#7d5c3a');rect(38,-16,44,16,'#2a6fb8');rect(-15,-15,15,15,'#e2dccd');rect(15,-4.5,38,4.5,'#d6cdb8');rect(-38,-9,-15,9,'#d6cdb8');rect(-4.5,15,4.5,20,'#d6cdb8');rect(-4.5,-20,4.5,-15,'#d6cdb8');rect(7.5,15,11.1,20.2,'#d6cdb8');
+    [[40.5,-28.5],[40.5,28.5],[-41.5,-28.5],[-41.5,28.5]].forEach(([x,z])=>circ(x,z,2.6,'#2a6fb8'));
+    rect(108,-28,168,28,'#7d5c3a');rect(104,-15,108,15,'#2a6fb8');rect(45,-102,105,-46,'#7d5c3a');rect(64,-46,86,-42,'#2a6fb8');
+    g.fillStyle='rgba(255,255,255,.9)';g.font='bold 22px Segoe UI,Arial';g.textAlign='center';let a=w2m(0,0);g.fillText('Медресе',a[0],a[1]-40);a=w2m(138,0);g.fillText('Шердор',a[0],a[1]);a=w2m(75,-74);g.fillText('Тилля-Кари',a[0],a[1]);a=w2m(72,8);g.fillStyle='rgba(60,40,20,.8)';g.fillText('Регистан',a[0],a[1]);}
+  else{g.fillStyle='#b39d72';g.fillRect(0,0,W,H);rect(OX-2,OZ-100,OX+2,OZ-17,'#d9d2c2');
+    circ(OX,OZ,23.2,'#6f604c',1.2);rect(OX-5.2,OZ-17.3,OX+5.2,OZ-3,'#2a6fb8');rect(OX-1.3,OZ-14,OX+1.3,OZ+19.3,'#3a3128');rect(OX+5.3,OZ+.8,OX+6.7,OZ+3.2,'#eee');
+    g.fillStyle='rgba(255,255,255,.9)';g.font='bold 22px Segoe UI,Arial';g.textAlign='center';const a=w2m(OX,OZ+30);g.fillText('Обсерватория',a[0],a[1]);}
+  g.fillStyle='rgba(255,255,255,.8)';g.font='bold 20px Segoe UI,Arial';g.textAlign='left';g.fillText('С ↑',12,28);}
+function drawMap(){mctx.clearRect(0,0,520,400);mctx.drawImage(mapBase,0,0);
+  SPOTS.forEach((s,i)=>{if(s.loc!==curLoc)return;const a=w2m(s.near[0],s.near[1]);mctx.beginPath();mctx.arc(a[0],a[1],13,0,7);mctx.fillStyle='#2a9fb4';mctx.fill();mctx.strokeStyle='#fff';mctx.lineWidth=2.5;mctx.stroke();mctx.fillStyle='#fff';mctx.font='bold 15px Segoe UI,Arial';mctx.textAlign='center';mctx.fillText(String(i+1),a[0],a[1]+5);});
+  if(fly&&fly.walk){const a=w2m(marker.position.x,marker.position.z);mctx.strokeStyle='#2ae0f0';mctx.lineWidth=3;mctx.beginPath();mctx.arc(a[0],a[1],8,0,7);mctx.stroke();}
+  const a=w2m(pos.x,pos.z),fx=-Math.sin(yaw),fz=-Math.cos(yaw);mctx.save();mctx.translate(a[0],a[1]);mctx.rotate(Math.atan2(fz,fx));
+  mctx.beginPath();mctx.moveTo(18,0);mctx.lineTo(-10,-11);mctx.lineTo(-5,0);mctx.lineTo(-10,11);mctx.closePath();mctx.fillStyle='#ff7a2a';mctx.fill();mctx.strokeStyle='#fff';mctx.lineWidth=2.5;mctx.stroke();mctx.restore();}
+mapC.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const r=mapC.getBoundingClientRect(),w=m2w((e.clientX-r.left)/r.width*520,(e.clientY-r.top)/r.height*400);userInput();walkNear(w[0],w[1]);});
+/* подсказка рядом с экспонатом */
+let toastI=-1;const toast=$('toast');toast.onclick=()=>{if(toastI>=0){userInput();showPanel(toastI);}};
+function prox(){let best=-1,bv=1;if(!orbit&&!$('panel').classList.contains('show'))SPOTS.forEach((s,i)=>{if(s.loc!==curLoc)return;const v=Math.hypot(pos.x-s.near[0],pos.z-s.near[1])/s.near[2];if(v<bv){bv=v;best=i;}});
+  if(best!==toastI){toastI=best;if(best<0)toast.classList.remove('show');else{toast.innerHTML='📍 <b>'+SPOTS[best].title+'</b> — нажмите, чтобы узнать больше';toast.classList.add('show');}}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function startTour(){fly=null;tourOn=true;const tok=++tourTok;bt.classList.add('on');bt.textContent='■ Стоп';
+  for(let i=0;i<SPOTS.length;i++){if(tok!==tourTok)return;goTo(i);await wait(60);while((fly||tpBusy)&&tok===tourTok)await wait(100);await wait(11000);}
+  if(tok===tourTok){stopTour();hidePanel();}}
+
+$('fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}catch(_){ }};
+$('go').onclick=()=>{$('intro').style.display='none';initAudio();};
+
+/* ===== цикл ===== */
+let last=performance.now();
+let frameN=0;
+function loop(now){const raw=(now-last)/1000,dt=Math.min(.05,raw),fdt=Math.min(.12,raw);last=now;let moved=0;const p0=pos.clone();
+  if(orbit){orbit.a+=dt*.09;orbit.t=Math.min(1,orbit.t+fdt/2.2);const c=orbit.c,k=ease(orbit.t);
+    const tx_=c.x+Math.sin(orbit.a)*orbit.r,ty_=orbit.h,tz_=c.z+Math.cos(orbit.a)*orbit.r;pos.set(orbit.from.x+(tx_-orbit.from.x)*k,orbit.from.y+(ty_-orbit.from.y)*k,orbit.from.z+(tz_-orbit.from.z)*k);
+    const dx=c.x-pos.x,dz=c.z-pos.z,ty2=Math.atan2(-dx,-dz),tp2=Math.atan2(c.y-pos.y,Math.hypot(dx,dz));const sm=Math.min(1,dt*3+(k>=1?1:0));yaw+=angTo(yaw,ty2)*sm;pitch+=(tp2-pitch)*sm;}
+  else if(fly){fly.t+=fdt/fly.dur;const k=fly.walk?Math.min(1,fly.t):ease(Math.min(1,fly.t));let d=k*fly.L,i=0;
+    while(i<fly.seg.length-1&&d>fly.seg[i]){d-=fly.seg[i];i++;}
+    const a=fly.pts[i],b=fly.pts[i+1],f=fly.seg[i]?Math.min(1,d/fly.seg[i]):1;pos.lerpVectors(a,b,f);
+    const rem=fly.L*(1-k);let ty=fly.fy,tp=fly.fp;
+    if((fly.walk?rem>.6:rem>5)&&fly.seg[i]>.3){ty=Math.atan2(-(b.x-a.x),-(b.z-a.z));tp=fly.walk?pitch*.97:0;}
+    const sm=Math.min(1,dt*(fly.walk?5:4.5));yaw+=angTo(yaw,ty)*sm;pitch+=(tp-pitch)*sm;
+    if(fly.t>=1){if(!fly.walk){yaw=fly.fy;pitch=fly.fp;}pos.copy(fly.pts[fly.pts.length-1]);const dn=fly.done;fly=null;dn&&dn();}
+    if(fly&&fly.walk)moved=p0.distanceTo(pos);}
+  else{let fw=-joy.y,sd=joy.x;if(keys.KeyW||keys.ArrowUp)fw+=1;if(keys.KeyS||keys.ArrowDown)fw-=1;if(keys.KeyD)sd+=1;if(keys.KeyA)sd-=1;
+    if(keys.ArrowLeft)yaw+=dt*1.6;if(keys.ArrowRight)yaw-=dt*1.6;
+    const mag=Math.min(1,Math.hypot(fw,sd)),spd=(curLoc==='obs'?(inTr(pos)?2.6:5.5):(zoneOf(pos.x,pos.z)==='out'?6:4))*(mag>0?mag:0);
+    let dvx=0,dvz=0;if(mag>.05){const l=Math.hypot(fw,sd);dvx=(-Math.sin(yaw)*fw+Math.cos(yaw)*sd)/l*spd;dvz=(-Math.cos(yaw)*fw-Math.sin(yaw)*sd)/l*spd;}
+    const ac=Math.min(1,dt*(mag>.05?6:9));vel.x+=(dvx-vel.x)*ac;vel.z+=(dvz-vel.z)*ac;
+    if(Math.abs(vel.x)+Math.abs(vel.z)>.02){const mx=vel.x*dt,mz=vel.z*dt;
+      if(walkH(pos.x+mx,pos.z)!==null)pos.x+=mx;else vel.x*=.2;if(walkH(pos.x,pos.z+mz)!==null)pos.z+=mz;else vel.z*=.2;
+      const gh=walkH(pos.x,pos.z);if(gh!==null)pos.y+=(gh+1.7-pos.y)*Math.min(1,dt*8);moved=Math.hypot(pos.x-p0.x,pos.z-p0.z);}}
+  if(moved>0){stepAcc+=moved;bob+=moved*2.6;if(stepAcc>.78){stepAcc=0;footstep();}}
+  camera.position.copy(pos);if(moved>.002)camera.position.y+=Math.sin(bob)*.045;camera.rotation.set(pitch,yaw,0);
+  if(marker.material.opacity>0&&!(fly&&fly.walk))marker.material.opacity=Math.max(0,marker.material.opacity-dt*2);
+  marker.scale.setScalar(1+Math.sin(now/180)*.12);
+  const t=now/1000;arm.userData.spin.rotation.y=t*.25;huj.userData.light.intensity=.85+Math.sin(t*9)*.05+Math.sin(t*23)*.04;
+  if(frameN++%2===0)drawMap();if(frameN%15===0)prox();
+  sky.position.copy(camera.position);renderer.render(scene,camera);requestAnimationFrame(loop);}
+yaw=Math.atan2(-(44-96),-(0-6));pitch=.2;setLoc('reg');
+$('load').style.display='none';requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
